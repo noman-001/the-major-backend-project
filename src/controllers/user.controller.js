@@ -98,6 +98,9 @@ const loginUser = asyncHandler(async (req, res)=>{
     // password check
     // access and refresh token
     // send cookie
+
+    const isProduction = process.env.NODE_ENV === "production";
+
     const{email, username, password} = req.body
     if(!username && !email){
         throw new ApiError(400, "username or password is required")
@@ -119,10 +122,11 @@ const loginUser = asyncHandler(async (req, res)=>{
 
     const loggedInUser = await User.findById(user._id).select("-password -refreshToken")
 
-        const options = {
-            httpOnly: true,
-            secure: true
-        }
+    const options = {
+        httpOnly: true,
+        secure: isProduction,
+        sameSite: isProduction ? "none" : "lax",
+    };
         return res
         .status(200)
         .cookie("accessToken", accessToken, options)
@@ -150,16 +154,22 @@ const logoutUser = asyncHandler(async(req, res)=>{
             new: true
         }
     )
+
+    const isProduction = process.env.NODE_ENV === "production";
     const options = {
         httpOnly: true,
-        secure: true
-    }
+        secure: isProduction,
+        sameSite: isProduction ? "none" : "lax",
+    };
     return res
     .status(200)
     .clearCookie("accessToken", options)
     .clearCookie("refreshToken",options)
     .json(new ApiResponse(200, {}, "User logged Out"))
 })
+
+
+
 const refreshAccessToken = asyncHandler(async(req, res)=>{
     const incomingRefreshToken = req.cookies.refreshToken || req.body.refreshToken
     if(!incomingRefreshToken){
@@ -179,11 +189,13 @@ const refreshAccessToken = asyncHandler(async(req, res)=>{
         if(incomingRefreshToken !== user?.refreshToken){
             throw new ApiError(401, "Refresh token is expired or used")
         }
-    
+        
+        const isProduction = process.env.NODE_ENV === "production";
         const options = {
-            httpOnly:true,
-            secure:true
-        }
+            httpOnly: true,
+            secure: isProduction,
+            sameSite: isProduction ? "none" : "lax",
+        };
     
         const {accessToken, newRefreshToken} = await generateAccessAndRefreshTokens(user._id)
     
